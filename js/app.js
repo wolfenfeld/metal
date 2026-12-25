@@ -223,6 +223,7 @@ function songPage(song) {
         <details><summary class="tile">${icon("trash")}Delete</summary>
           <button class="button danger" data-act="delete-song" data-id="${song.id}">Yes, delete it for everyone</button></details>`}
     </div>
+    <div id="play-tab"></div>
     <p class="error" role="alert"></p>
     <section><h2>Guitar tabs</h2><div id="tabs"><p class="hint">Loading…</p></div></section>
     ${details && html`<section><h2>Track details</h2><p>${details}</p></section>`}
@@ -234,9 +235,10 @@ function songPage(song) {
 const canDeleteTab = (song, tab) => canEdit(song) || tab.addedBy === S.user.uid;
 
 async function loadTabs(song) {
-  let content;
+  let content, play;
   try {
     const tabs = await backend.listTabs(song.id);
+    play = tabs.length > 0 && html`<a class="button primary" href="#/song/${song.id}/tab/${tabs[0].id}">${icon("play")}Play guitar tab</a>`;
     content = html`
       ${tabs.length > 0 && html`<ul class="rows">${tabs.map((tab) => html`<li>
         <a href="#/song/${song.id}/tab/${tab.id}">${tab.name}<small>Added by ${tab.addedByName}</small></a>
@@ -249,7 +251,9 @@ async function loadTabs(song) {
     content = html`<p class="error" role="alert">${explain(error)}</p>`;
   }
   const element = document.getElementById("tabs");
-  if (element && route()[1] === song.id) show(element, content);
+  if (!element || route()[1] !== song.id) return;
+  show(element, content);
+  show(document.getElementById("play-tab"), play);
 }
 
 async function uploadTab(input) {

@@ -123,8 +123,8 @@ textarea { resize: vertical; }
 }
 .button:hover, .chips button:hover { --plate: linear-gradient(#45494f, #2d3033); }
 .button:disabled { opacity: 0.6; cursor: wait; }
-.button.danger { --plate: linear-gradient(#a82020, #741313); }
-.button.danger:hover { --plate: linear-gradient(#bd2626, #8a1717); }
+.button.danger, .button.primary { --plate: linear-gradient(#a82020, #741313); }
+.button.danger:hover, .button.primary:hover { --plate: linear-gradient(#bd2626, #8a1717); }
 .google { grid-auto-flow: column; gap: 12px; width: 100%; text-transform: none; letter-spacing: 0; justify-content: center; }
 .google:disabled { opacity: 1; }
 .google svg { width: 22px; }
@@ -183,6 +183,9 @@ textarea { resize: vertical; }
 .tiles details .button { position: absolute; z-index: 1; right: 0; top: calc(100% + 8px); }
 
 /* Guitar tabs, printed on bone-colored paper */
+#play-tab:empty { display: none; }
+#play-tab .button { grid-auto-flow: column; justify-content: center; gap: 10px; width: 100%; max-width: 460px; min-height: 60px; font-size: 1.4rem; }
+#play-tab svg { width: 26px; }
 #tabs, #tab { display: grid; gap: 14px; justify-items: start; grid-template-columns: minmax(0, 1fr); }
 #tabs .rows { width: 100%; }
 .rows a { display: grid; min-width: 0; overflow-wrap: anywhere; }
