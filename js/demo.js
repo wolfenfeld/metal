@@ -11,6 +11,11 @@ export function createBackend() {
   const members = new Map([["friend@example.com", { id: "friend@example.com", name: "Friend" }]]);
   const invites = new Map();
   const tabs = new Map();
+  // An original riff, so the preview has a tab to play.
+  const ready = fetch("assets/example.gp").then(async (response) => new Uint8Array(await response.arrayBuffer()))
+    .then((data) => tabs.set("WM8bTdBs-cw", [
+      { id: "example", name: "Example riff.gp", data, addedBy: "demo", addedByName: "Demo" },
+    ]));
   const watchers = { auth: () => {}, songs: () => {}, favorites: () => {} };
   const tellSongs = () => watchers.songs([...songs.values()]);
   const tellFavorites = () => watchers.favorites([...favorites]);
@@ -24,7 +29,7 @@ export function createBackend() {
     async addSong(id, data) { songs.set(...song(id, data.title, data.artist, data.genre, Date.now(), data.notes)); tellSongs(); },
     async updateSong(id, data) { songs.set(id, { ...songs.get(id), ...data }); tellSongs(); },
     async deleteSong(id) { songs.delete(id); tabs.delete(id); tellSongs(); },
-    async listTabs(songId) { return [...(tabs.get(songId) ?? [])]; },
+    async listTabs(songId) { await ready; return [...(tabs.get(songId) ?? [])]; },
     async addTab(songId, name, data) {
       const list = tabs.get(songId) ?? [];
       tabs.set(songId, [...list, { id: `tab-${Date.now()}`, name, data, addedBy: "demo", addedByName: "Demo" }]);

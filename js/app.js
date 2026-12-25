@@ -224,9 +224,9 @@ function songPage(song) {
           <button class="button danger" data-act="delete-song" data-id="${song.id}">Yes, delete it for everyone</button></details>`}
     </div>
     <p class="error" role="alert"></p>
+    <section><h2>Guitar tabs</h2><div id="tabs"><p class="hint">Loading…</p></div></section>
     ${details && html`<section><h2>Track details</h2><p>${details}</p></section>`}
     ${song.notes && html`<section><h2>Notes</h2><p class="notes">${song.notes}</p></section>`}
-    <section><h2>Guitar tabs</h2><div id="tabs"><p class="hint">Loading…</p></div></section>
   </article>`;
 }
 
