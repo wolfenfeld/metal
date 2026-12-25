@@ -1,0 +1,86 @@
+rules_version = '2';
+
+// Metal: invite-only access. Same model as shelf-awareness.
+// Publish with: firebase deploy --only firestore:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Keep in sync with adminEmails in js/firebase-config.js
+    function adminEmails() { return ['wolfenfeld@gmail.com']; }
+
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function isAdmin() { return signedIn() && myEmail() in adminEmails(); }
+    function isMember() {
+      return isAdmin()
+        || (signedIn() && exists(/databases/$(database)/documents/members/$(myEmail())));
+    }
+    function invitePath(code) { return /databases/$(database)/documents/invites/$(code); }
+
+    // Guest list: one document per Google email (lower case).
+    match /members/{email} {
+      allow read: if isAdmin() || (signedIn() && email == myEmail());
+      allow update, delete: if isAdmin();
+      // The admin adds anyone; or a person redeems an open invite for themselves
+      // (in the same batch that marks the invite as used).
+      allow create: if isAdmin() || (
+        signedIn() && email == myEmail()
+        && request.resource.data.keys().hasOnly(['invite', 'joinedAt', 'name'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && request.resource.data.invite is string
+        && get(invitePath(request.resource.data.invite)).data.usedBy == null
+        && get(invitePath(request.resource.data.invite)).data.expiresAt > request.time
+        && getAfter(invitePath(request.resource.data.invite)).data.usedBy == myEmail()
+      );
+    }
+
+    // One-time invite links. Codes are long random strings.
+    match /invites/{code} {
+      allow list, create, delete: if isAdmin();
+      allow get: if signedIn();
+      allow update: if signedIn()
+        && resource.data.usedBy == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'usedAt'])
+        && request.resource.data.usedBy == myEmail()
+        && existsAfter(/databases/$(database)/documents/members/$(myEmail()));
+    }
+
+    // Songs. The document id is the YouTube video id, so a video can only be added once.
+    match /songs/{videoId} {
+      function validText() {
+        let song = request.resource.data;
+        return song.title is string && song.title.size() > 0 && song.title.size() <= 200
+          && song.artist is string && song.artist.size() > 0 && song.artist.size() <= 200
+          && song.genre is string && song.genre.size() <= 40
+          && song.notes is string && song.notes.size() <= 2000;
+      }
+      function canEdit() {
+        return isAdmin() || (isMember() && resource.data.addedBy == request.auth.uid);
+      }
+      allow read: if isMember();
+      allow create: if isMember()
+        && videoId.matches('^[A-Za-z0-9_-]{11}$')
+        && request.resource.data.keys().hasOnly(
+          ['title', 'artist', 'genre', 'notes', 'addedBy', 'addedByName', 'createdAt'])
+        && validText()
+        && request.resource.data.addedBy == request.auth.uid
+        && request.resource.data.addedByName is string && request.resource.data.addedByName.size() <= 100
+        && request.resource.data.createdAt == request.time;
+      allow update: if canEdit()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'artist', 'genre', 'notes'])
+        && validText();
+      allow delete: if canEdit();
+    }
+
+    // Each person's own favorites.
+    match /users/{uid}/favorites/{videoId} {
+      allow read, delete: if isMember() && request.auth.uid == uid;
+      allow create, update: if isMember() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['at']);
+    }
+  }
+}

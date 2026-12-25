@@ -1,0 +1,39 @@
+// Local preview backend (open index.html?demo). Keeps everything in memory; no Firebase needed.
+export function createBackend() {
+  const user = { uid: "demo", email: "demo@example.com", name: "Demo" };
+  const song = (id, title, artist, genre, createdAt, notes = "") =>
+    [id, { id, title, artist, genre, notes, createdAt, addedBy: "demo", addedByName: "Demo" }];
+  const songs = new Map([
+    song("WM8bTdBs-cw", "One", "Metallica", "Thrash", 1, "The double-kick part at the end."),
+    song("CD-E-LDc384", "Enter Sandman", "Metallica", "Heavy metal", 2),
+  ]);
+  const favorites = new Set(["WM8bTdBs-cw"]);
+  const members = new Map([["friend@example.com", { id: "friend@example.com", name: "Friend" }]]);
+  const invites = new Map();
+  const watchers = { auth: () => {}, songs: () => {}, favorites: () => {} };
+  const tellSongs = () => watchers.songs([...songs.values()]);
+  const tellFavorites = () => watchers.favorites([...favorites]);
+  return {
+    onAuth(cb) { watchers.auth = cb; setTimeout(() => cb(user)); },
+    async signIn() { watchers.auth(user); },
+    async signOut() { watchers.auth(null); },
+    async role() { return "admin"; },
+    async redeemInvite() {},
+    watchSongs(cb) { watchers.songs = cb; setTimeout(tellSongs); return () => {}; },
+    async addSong(id, data) { songs.set(...song(id, data.title, data.artist, data.genre, Date.now(), data.notes)); tellSongs(); },
+    async updateSong(id, data) { songs.set(id, { ...songs.get(id), ...data }); tellSongs(); },
+    async deleteSong(id) { songs.delete(id); tellSongs(); },
+    watchFavorites(uid, cb) { watchers.favorites = cb; setTimeout(tellFavorites); return () => {}; },
+    async setFavorite(uid, id, on) { on ? favorites.add(id) : favorites.delete(id); tellFavorites(); },
+    async listMembers() { return [...members.values()]; },
+    async addMember(email) { members.set(email, { id: email }); },
+    async removeMember(email) { members.delete(email); },
+    async listInvites() { return [...invites.values()]; },
+    async createInvite(note) {
+      const id = `demo-${invites.size + 1}`;
+      invites.set(id, { id, note, usedBy: null, expiresAt: Date.now() + 7 * 864e5 });
+      return id;
+    },
+    async deleteInvite(code) { invites.delete(code); },
+  };
+}

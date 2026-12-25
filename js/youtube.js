@@ -8,15 +8,15 @@ const HOSTS = new Set([
 ]);
 
 /** Returns the video id of a YouTube link, or null when it is not one. */
-export function parseYouTubeId(input: string): string | null {
+export function parseYouTubeId(input) {
   const text = input.trim();
-  let url: URL;
+  let url;
   try {
     url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
   } catch {
     return null;
   }
-  let id: string | null | undefined;
+  let id;
   if (url.hostname === "youtu.be") {
     id = url.pathname.split("/")[1];
   } else if (HOSTS.has(url.hostname)) {
@@ -27,7 +27,7 @@ export function parseYouTubeId(input: string): string | null {
 }
 
 /** Guesses artist and title from a video's title and channel name. */
-export function splitVideoTitle(videoTitle: string, channel: string) {
+export function splitVideoTitle(videoTitle, channel) {
   const clean = videoTitle
     .replace(/\s*[([][^)\]]*(official|video|audio|lyric|remaster|visuali[sz]er|\bHD\b|\b4K\b)[^)\]]*[)\]]/gi, "")
     .trim();
@@ -39,6 +39,19 @@ export function splitVideoTitle(videoTitle: string, channel: string) {
   return { artist, title };
 }
 
-export const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
-export const embedUrl = (id: string) => `https://www.youtube-nocookie.com/embed/${id}?rel=0`;
-export const thumbUrl = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+export const watchUrl = (id) => `https://www.youtube.com/watch?v=${id}`;
+export const embedUrl = (id) => `https://www.youtube-nocookie.com/embed/${id}?rel=0`;
+export const thumbUrl = (id) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+
+/** Looks a video up on YouTube to prefill the song form. Null when it cannot be found. */
+export async function lookupVideo(id) {
+  try {
+    const url = `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watchUrl(id))}`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (!response.ok) return null;
+    const video = await response.json();
+    return splitVideoTitle(video.title ?? "", video.author_name ?? "");
+  } catch {
+    return null;
+  }
+}

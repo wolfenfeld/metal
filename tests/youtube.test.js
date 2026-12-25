@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseYouTubeId, splitVideoTitle } from "../lib/youtube.ts";
+import { parseYouTubeId, splitVideoTitle } from "../js/youtube.js";
 
 const id = "dQw4w9WgXcQ";
 
