@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "python3 -m http.server 3666",
-    "test": "node --test tests/youtube.test.js",
+    "test": "node --test tests/youtube.test.js tests/tab.test.js",
     "test:rules": "firebase emulators:exec --only firestore --project demo-metal 'node --test tests/rules.test.js'",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-metal"
   },

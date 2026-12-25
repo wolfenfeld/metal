@@ -182,6 +182,30 @@ textarea { resize: vertical; }
 .tile.favorite[aria-pressed="true"] svg { color: var(--blood-hot); }
 .tiles details .button { position: absolute; z-index: 1; right: 0; top: calc(100% + 8px); }
 
+/* Guitar tabs, printed on bone-colored paper */
+#tabs, #tab { display: grid; gap: 14px; justify-items: start; grid-template-columns: minmax(0, 1fr); }
+#tabs .rows { width: 100%; }
+.rows a { display: grid; min-width: 0; overflow-wrap: anywhere; }
+label.button { position: relative; }
+label.button:focus-within { outline: 3px solid var(--ember); outline-offset: 2px; }
+.busy { opacity: 0.6; pointer-events: none; }
+select { min-height: 48px; padding: 0 10px; color: var(--bone); font: 400 1.05rem/1 "Barlow", system-ui, sans-serif; background: #0d0e0f; border: 1px solid var(--edge-light); border-radius: 4px; }
+.tab-bar {
+  position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  width: 100%; padding: 8px 0; background: var(--pit); border-bottom: 1px solid var(--edge);
+}
+.tab-bar label { display: flex; align-items: center; gap: 6px; }
+.tab-bar label[hidden] { display: none; }
+.tab-bar select { max-width: 150px; }
+.tab-bar .button { padding: 8px 18px; }
+#tab .text-button { margin-left: -8px; margin-right: 16px; }
+/* isolate: the player stacks its layers high, which would cover the toolbar. */
+.sheet { isolation: isolate; width: 100%; padding: 12px 6px; background: var(--bone); color: #1b1712; }
+.at-cursor-bar { background: rgb(158 27 27 / 0.12); }
+.at-cursor-beat { width: 3px; background: var(--blood); }
+.at-selection div { background: rgb(158 27 27 / 0.18); }
+.at-highlight * { fill: var(--blood); stroke: var(--blood); }
+
 /* Crew */
 .rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 8px 0; border-bottom: 1px solid var(--edge); }
 .rows span { display: grid; min-width: 0; overflow-wrap: anywhere; }

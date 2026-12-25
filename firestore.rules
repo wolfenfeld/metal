@@ -74,6 +74,25 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'artist', 'genre', 'notes'])
         && validText();
       allow delete: if canEdit();
+
+      // Guitar Pro files. The size limit matches MAX_TAB_BYTES in js/tab.js.
+      match /tabs/{tabId} {
+        function song() { return /databases/$(database)/documents/songs/$(videoId); }
+        allow read: if isMember();
+        allow create: if isMember()
+          && exists(song())
+          && request.resource.data.keys().hasOnly(['name', 'data', 'addedBy', 'addedByName', 'createdAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 150
+          && request.resource.data.name.lower().matches('.+[.](gp|gp3|gp4|gp5|gpx)')
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() > 0 && request.resource.data.data.size() <= 900000
+          && request.resource.data.addedBy == request.auth.uid
+          && request.resource.data.addedByName is string && request.resource.data.addedByName.size() <= 100
+          && request.resource.data.createdAt == request.time;
+        // Whoever added the tab or the song, so that deleting a song can take its tabs along.
+        allow delete: if isAdmin() || (isMember() && (
+          resource.data.addedBy == request.auth.uid || get(song()).data.addedBy == request.auth.uid));
+      }
     }
 
     // Each person's own favorites.

@@ -6,7 +6,7 @@ const {
   getRedirectResult, onAuthStateChanged, signOut: fbSignOut,
 } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
 const {
-  getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
+  getFirestore, connectFirestoreEmulator, Bytes, addDoc, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
   collection, onSnapshot, writeBatch, serverTimestamp, Timestamp,
 } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
 
@@ -82,7 +82,24 @@ export function createBackend(config, adminEmails, emulate = false) {
       });
     },
     updateSong(id, song) { return updateDoc(doc(db, "songs", id), song); },
-    deleteSong(id) { return deleteDoc(doc(db, "songs", id)); },
+    async deleteSong(id) {
+      const batch = writeBatch(db);
+      (await getDocs(collection(db, "songs", id, "tabs"))).forEach((tab) => batch.delete(tab.ref));
+      batch.delete(doc(db, "songs", id));
+      await batch.commit();
+    },
+
+    // ----- Guitar Pro tabs -----
+    async listTabs(songId) {
+      const snap = await getDocs(collection(db, "songs", songId, "tabs"));
+      return snap.docs.map((d) => ({ ...d.data(), id: d.id, data: d.data().data.toUint8Array() }));
+    },
+    addTab(songId, name, data, user) {
+      return addDoc(collection(db, "songs", songId, "tabs"), {
+        name, data: Bytes.fromUint8Array(data), addedBy: user.uid, addedByName: user.name, createdAt: serverTimestamp(),
+      });
+    },
+    deleteTab(songId, id) { return deleteDoc(doc(db, "songs", songId, "tabs", id)); },
 
     watchFavorites(uid, cb, onError) {
       return onSnapshot(collection(db, "users", uid, "favorites"), (snap) => cb(snap.docs.map((d) => d.id)), onError);

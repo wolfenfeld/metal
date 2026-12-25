@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { after, before, beforeEach, test } from "node:test";
 import { assertFails as no, assertSucceeds as yes, initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc, writeBatch,
+  Bytes, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc, writeBatch,
 } from "firebase/firestore";
 
 setLogLevel("silent");
@@ -28,6 +28,7 @@ beforeEach(async () => {
     await setDoc(doc(db, "members/friend@x.com"), {});
     await setDoc(doc(db, "members/second@x.com"), {});
     await setDoc(doc(db, "songs", VIDEO), song("friend", { createdAt: Timestamp.now() }));
+    await setDoc(doc(db, "songs", VIDEO, "tabs/first"), tab("second", { createdAt: Timestamp.now() }));
     await setDoc(doc(db, "invites/open"), { note: "", usedBy: null, expiresAt: soon() });
     await setDoc(doc(db, "invites/used"), { note: "", usedBy: "a@x.com", expiresAt: soon() });
     await setDoc(doc(db, "invites/old"), { note: "", usedBy: null, expiresAt: Timestamp.fromMillis(1) });
@@ -36,6 +37,9 @@ beforeEach(async () => {
 
 const song = (uid, change = {}) => ({
   title: "One", artist: "Metallica", genre: "", notes: "", addedBy: uid, addedByName: uid, createdAt: serverTimestamp(), ...change,
+});
+const tab = (uid, change = {}) => ({
+  name: "Song.gp5", data: Bytes.fromUint8Array(new Uint8Array(10)), addedBy: uid, addedByName: uid, createdAt: serverTimestamp(), ...change,
 });
 const redeem = (db, email, code) => {
   const batch = writeBatch(db);
@@ -110,4 +114,34 @@ test("favorites are private", async () => {
   await yes(getDocs(collection(friend, "users/friend/favorites")));
   await no(getDocs(collection(second, "users/friend/favorites")));
   await no(setDoc(doc(stranger, "users/stranger/favorites", VIDEO), { at: serverTimestamp() }));
+});
+
+test("members read and add Guitar Pro tabs", async () => {
+  const at = (db, id, song = VIDEO) => doc(db, "songs", song, "tabs", id);
+  const bytes = (size) => Bytes.fromUint8Array(new Uint8Array(size));
+  await yes(getDocs(collection(friend, "songs", VIDEO, "tabs")));
+  await no(getDocs(collection(stranger, "songs", VIDEO, "tabs")));
+  await yes(setDoc(at(friend, "a"), tab("friend", { name: "Loud.GP5", data: bytes(900_000) })));
+  await no(setDoc(at(stranger, "b"), tab("stranger")));
+  await no(setDoc(at(friend, "b", OTHER), tab("friend")));
+  for (const change of [
+    { name: "virus.exe" }, { name: ".gp5" }, { name: `${"x".repeat(150)}.gp5` }, { data: "text" }, { data: bytes(0) },
+    { data: bytes(900_001) }, { addedBy: "second" }, { extra: 1 },
+  ]) await no(setDoc(at(friend, "b"), tab("friend", change)));
+  await no(updateDoc(at(second, "first"), { name: "New.gp5" }));
+});
+
+test("tabs are deleted by whoever added them or the song, or the owner", async () => {
+  const first = (db) => doc(db, "songs", VIDEO, "tabs/first");
+  const third = env.authenticatedContext("third", { email: "third@x.com", email_verified: true }).firestore();
+  await yes(setDoc(doc(owner, "members/third@x.com"), {}));
+  await no(deleteDoc(first(third)));
+  await yes(deleteDoc(first(second)));
+  await yes(setDoc(first(second), tab("second")));
+  await yes(deleteDoc(first(owner)));
+  await yes(setDoc(first(second), tab("second")));
+  const batch = writeBatch(friend);
+  batch.delete(first(friend));
+  batch.delete(doc(friend, "songs", VIDEO));
+  await yes(batch.commit());
 });

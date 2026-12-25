@@ -1,6 +1,7 @@
 // Metal: an invite-only library of heavy songs.
 import { firebaseConfig, adminEmails } from "./firebase-config.js";
 import { icons } from "./icons.js";
+import { hasTabContent, hasTabName, MAX_TAB_BYTES, openTab, TAB_TYPES } from "./tab.js";
 import { embedUrl, lookupVideo, parseYouTubeId, thumbUrl, watchUrl } from "./youtube.js";
 
 const GENRES = [
@@ -36,6 +37,7 @@ if (params.get("invite")) {
 }
 
 let backend;
+let player = null; // the open tab, if any
 const S = { user: null, role: null, songs: null, favorites: new Set(), stop: [], q: "", genre: "", onlyFavorites: false };
 
 const canEdit = (song) => S.role === "admin" || song.addedBy === S.user.uid;
@@ -112,6 +114,7 @@ async function onUser(user) {
 
 // ---------- signed-out pages ----------
 function gate(heading, body) {
+  closeTab();
   document.title = "Metal";
   show($app, html`<main class="gate">
     <img class="gate-emblem" src="assets/emblem.svg" alt="" width="436" height="356">
@@ -130,12 +133,14 @@ function signInGate() {
 // ---------- signed-in pages ----------
 function page() {
   if (!S.songs) return;
-  const [view = "library", id, action] = route();
+  closeTab();
+  const [view = "library", id, action, tabId] = route();
   const song = view === "song" ? findSong(id) : null;
   let current = view, title, body;
   if (view === "add") [title, body] = ["Add song", songForm()];
   else if (view === "crew" && S.role === "admin") [title, body] = ["Crew", html`<h1>Crew</h1><div id="crew"><p class="hint">Loading…</p></div>`];
   else if (song && action === "edit" && canEdit(song)) [title, body] = ["Edit song", songForm(song)];
+  else if (song && action === "tab") [title, body] = [`${song.title} tab`, html`<div id="tab"><p class="hint">Loading the tab…</p></div>`];
   else if (song) [title, body] = [song.title, songPage(song)];
   else if (view === "song") [title, body] = ["Not found", html`<h1>Nothing buried here</h1><p class="hint">That song isn't in the library.</p>`];
   else [current, title, body] = ["library", "Library", libraryPage()];
@@ -153,6 +158,8 @@ function page() {
     <main class="page">${body}</main>`);
   if (current === "library") refresh();
   if (current === "crew") loadCrew();
+  if (song && action === "tab") loadTab(song, tabId);
+  else if (song && document.getElementById("tabs")) loadTabs(song);
 }
 
 /** Updates the parts that depend on live data, without disturbing the search field or a playing video. */
@@ -219,7 +226,99 @@ function songPage(song) {
     <p class="error" role="alert"></p>
     ${details && html`<section><h2>Track details</h2><p>${details}</p></section>`}
     ${song.notes && html`<section><h2>Notes</h2><p class="notes">${song.notes}</p></section>`}
+    <section><h2>Guitar tabs</h2><div id="tabs"><p class="hint">Loading…</p></div></section>
   </article>`;
+}
+
+// ---------- Guitar Pro tabs ----------
+const canDeleteTab = (song, tab) => canEdit(song) || tab.addedBy === S.user.uid;
+
+async function loadTabs(song) {
+  let content;
+  try {
+    const tabs = await backend.listTabs(song.id);
+    content = html`
+      ${tabs.length > 0 && html`<ul class="rows">${tabs.map((tab) => html`<li>
+        <a href="#/song/${song.id}/tab/${tab.id}">${tab.name}<small>Added by ${tab.addedByName}</small></a>
+        ${canDeleteTab(song, tab) && html`<details class="confirm"><summary class="text-button">Delete</summary>
+          <button class="button danger" data-act="delete-tab" data-song="${song.id}" data-id="${tab.id}">Yes, delete</button></details>`}
+      </li>`)}</ul>`}
+      <label class="button">Add Guitar Pro file<input type="file" class="visually-hidden" data-tab-file="${song.id}"></label>
+      <p class="error" role="alert" id="tab-error"></p>`;
+  } catch (error) {
+    content = html`<p class="error" role="alert">${explain(error)}</p>`;
+  }
+  const element = document.getElementById("tabs");
+  if (element && route()[1] === song.id) show(element, content);
+}
+
+async function uploadTab(input) {
+  const [file] = input.files;
+  if (!file) return;
+  const label = input.closest("label");
+  const message = document.getElementById("tab-error");
+  const song = findSong(input.dataset.tabFile);
+  message.textContent = "";
+  label.classList.add("busy");
+  input.disabled = true;
+  try {
+    if (!hasTabName(file.name)) throw new Error(`That isn't a Guitar Pro file. Metal takes ${TAB_TYPES.join(", ")}.`);
+    if (file.size > MAX_TAB_BYTES) throw new Error("That file is too big. The limit is 900 KB.");
+    if (file.name.length > 150) throw new Error("That file name is too long.");
+    const data = new Uint8Array(await file.arrayBuffer());
+    if (!hasTabContent(data)) throw new Error("Metal couldn't read that file. It may be damaged.");
+    await backend.addTab(song.id, file.name, data, S.user);
+    await loadTabs(song);
+  } catch (error) {
+    message.textContent = explain(error);
+  } finally {
+    label.classList.remove("busy");
+    input.disabled = false;
+    input.value = "";
+  }
+}
+
+function closeTab() {
+  player?.destroy();
+  player = null;
+}
+
+async function loadTab(song, tabId) {
+  const root = document.getElementById("tab");
+  const fail = (text) => {
+    if (!root.isConnected) return;
+    closeTab();
+    show(root, html`<h1>${song.title}</h1><p class="error" role="alert">${text}</p><a class="button" href="#/song/${song.id}">Back to the song</a>`);
+  };
+  try {
+    const tab = (await backend.listTabs(song.id)).find((item) => item.id === tabId);
+    if (!root.isConnected) return;
+    if (!tab) return fail("That tab was deleted.");
+    S.tab = tab;
+    show(root, html`
+      <div><h1>${song.title}</h1><p class="song-artist">${song.artist}</p>
+        <a class="text-button" href="#/song/${song.id}">Back to the song</a><button class="text-button" data-act="download">Download</button></div>
+      <div class="tab-bar">
+        <button class="button" data-act="play" disabled>Play</button>
+        <button class="button" data-act="stop" disabled>Stop</button>
+        <label>Speed<select data-speed>${[50, 60, 70, 80, 90, 100].map((n) => html`<option value="${n / 100}" ${raw(n === 100 ? "selected" : "")}>${n}%</option>`)}</select></label>
+        <label hidden>Track<select data-track></select></label>
+      </div>
+      <div class="sheet"><div id="sheet"></div></div>`);
+    const opened = await openTab(document.getElementById("sheet"), tab.data, {
+      onTracks(names) {
+        const select = root.querySelector("[data-track]");
+        show(select, names.map((name, i) => html`<option value="${i}">${name || `Track ${i + 1}`}</option>`));
+        select.parentElement.hidden = names.length < 2;
+      },
+      onReady() { root.querySelectorAll('[data-act="play"], [data-act="stop"]').forEach((button) => { button.disabled = false; }); },
+      onPlaying(playing) { root.querySelector('[data-act="play"]').textContent = playing ? "Pause" : "Play"; },
+      onError: () => fail("Metal couldn't read that file. It may be damaged."),
+    });
+    if (root.isConnected && root.querySelector("#sheet")) player = opened; else opened?.destroy();
+  } catch (error) {
+    fail(explain(error));
+  }
 }
 
 function songForm(song) {
@@ -289,6 +388,16 @@ const actions = {
   genre: ({ genre }) => { S.genre = S.genre === genre ? "" : genre; refresh(); },
   clear: () => { Object.assign(S, { q: "", genre: "", onlyFavorites: false }); page(); },
   "delete-song": async ({ id }) => { await backend.deleteSong(id); go(""); },
+  "delete-tab": async ({ song, id }) => { await backend.deleteTab(song, id); await loadTabs(findSong(song)); },
+  play: () => player?.playPause(),
+  stop: () => player?.stop(),
+  download: () => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([S.tab.data]));
+    link.download = S.tab.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  },
   revoke: async ({ id }) => { await backend.deleteInvite(id); await loadCrew(); },
   "remove-member": async ({ id }) => { await backend.removeMember(id); await loadCrew(); },
   copy: async (_, button) => {
@@ -351,6 +460,12 @@ $app.addEventListener("submit", (event) => {
 $app.addEventListener("input", (event) => {
   if (event.target.matches("[data-search]")) { S.q = event.target.value; refresh(); }
   if (event.target.name === "link") prefill(event.target);
+});
+
+$app.addEventListener("change", (event) => {
+  if (event.target.matches("[data-tab-file]")) uploadTab(event.target);
+  if (event.target.matches("[data-speed]")) player?.setSpeed(Number(event.target.value));
+  if (event.target.matches("[data-track]")) player?.setTrack(Number(event.target.value));
 });
 
 let lastLookup = "";

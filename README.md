@@ -5,6 +5,7 @@ A private, invite-only library of heavy songs. Each song links to its YouTube vi
 - Sign in with Google
 - One owner, who adds people by email or sends single-use invite links that last 7 days
 - Everyone can add songs; you can edit or delete your own, and the owner can edit or delete any
+- Attach Guitar Pro files (.gp, .gp3, .gp4, .gp5, .gpx, up to 900 KB) to a song, then read, play, slow down or download them
 - Search, genre filters and personal favorites
 - Pasting a YouTube link fills in the title and artist
 
@@ -19,6 +20,7 @@ js/app.js             the app: pages and events
 js/fb.js              Firebase backend
 js/demo.js            local preview backend (?demo)
 js/youtube.js         YouTube links and lookups
+js/tab.js             Guitar Pro tab player (alphaTab, loaded from jsDelivr)
 js/firebase-config.js Firebase web settings + owner email
 firestore.rules       access rules: the only thing protecting the data
 assets/               artwork
@@ -29,9 +31,10 @@ assets/               artwork
 | `members/{email}` | guest list | owner; each person can read their own entry |
 | `invites/{code}` | invite links | owner; a signed-in person can redeem one for themselves |
 | `songs/{videoId}` | the library | members read and add; the person who added a song, or the owner, changes it |
+| `songs/{videoId}/tabs/{id}` | Guitar Pro files | members read and add; whoever added the tab or the song, or the owner, deletes it |
 | `users/{uid}/favorites/{videoId}` | favorites | only that person |
 
-This repository is public, so keep members' email addresses out of it. Add people on the Crew page.
+This repository is public, so keep members' email addresses and tab files out of it. Add people on the Crew page.
 
 ## One-time setup
 

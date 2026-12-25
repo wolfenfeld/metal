@@ -10,6 +10,7 @@ export function createBackend() {
   const favorites = new Set(["WM8bTdBs-cw"]);
   const members = new Map([["friend@example.com", { id: "friend@example.com", name: "Friend" }]]);
   const invites = new Map();
+  const tabs = new Map();
   const watchers = { auth: () => {}, songs: () => {}, favorites: () => {} };
   const tellSongs = () => watchers.songs([...songs.values()]);
   const tellFavorites = () => watchers.favorites([...favorites]);
@@ -22,7 +23,13 @@ export function createBackend() {
     watchSongs(cb) { watchers.songs = cb; setTimeout(tellSongs); return () => {}; },
     async addSong(id, data) { songs.set(...song(id, data.title, data.artist, data.genre, Date.now(), data.notes)); tellSongs(); },
     async updateSong(id, data) { songs.set(id, { ...songs.get(id), ...data }); tellSongs(); },
-    async deleteSong(id) { songs.delete(id); tellSongs(); },
+    async deleteSong(id) { songs.delete(id); tabs.delete(id); tellSongs(); },
+    async listTabs(songId) { return [...(tabs.get(songId) ?? [])]; },
+    async addTab(songId, name, data) {
+      const list = tabs.get(songId) ?? [];
+      tabs.set(songId, [...list, { id: `tab-${Date.now()}`, name, data, addedBy: "demo", addedByName: "Demo" }]);
+    },
+    async deleteTab(songId, id) { tabs.set(songId, tabs.get(songId).filter((tab) => tab.id !== id)); },
     watchFavorites(uid, cb) { watchers.favorites = cb; setTimeout(tellFavorites); return () => {}; },
     async setFavorite(uid, id, on) { on ? favorites.add(id) : favorites.delete(id); tellFavorites(); },
     async listMembers() { return [...members.values()]; },
