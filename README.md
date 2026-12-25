@@ -38,10 +38,10 @@ Open http://localhost:3666 and sign in with the `OWNER_EMAIL` account, which bec
 
 1. Create a database at [turso.tech](https://turso.tech) and copy its URL and an auth token.
 2. Import this repository at [vercel.com](https://vercel.com/new).
-3. Set `OWNER_EMAIL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in the Vercel project, then deploy.
+3. Set `OWNER_EMAIL`, `ALLOWED_EMAILS` (optional), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in the Vercel project, then deploy.
 4. Add the site's callback address to the Google client (step 4 above), then sign in. Tables are created automatically.
 
-Invite people from the Crew page. The app sends no email: you copy the link and send it yourself.
+Invite people from the Crew page, or list their addresses in `ALLOWED_EMAILS` to let them in without an invite. The app sends no email: you copy the link and send it yourself.
 
 ## Development
 

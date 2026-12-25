@@ -5,7 +5,8 @@ import type { GoogleAccount } from "./google";
 
 /**
  * Returns the id of the user for a Google account, creating one only for the owner
- * (OWNER_EMAIL) or for someone holding an open invite. Null means they may not come in.
+ * (OWNER_EMAIL), for an address in ALLOWED_EMAILS, or for someone holding an open invite.
+ * Null means they may not come in.
  */
 export async function admit(account: GoogleAccount, inviteToken: string | undefined): Promise<string | null> {
   const client = await db();
@@ -24,6 +25,15 @@ export async function admit(account: GoogleAccount, inviteToken: string | undefi
       args: [id, account.sub, account.email, account.name, now],
     });
     if (created.rowsAffected) return id;
+  }
+
+  const allowed = (process.env.ALLOWED_EMAILS ?? "").split(",").map((email) => email.trim().toLowerCase());
+  if (allowed.includes(account.email)) {
+    await client.execute({
+      sql: `insert into users (id, google_sub, email, name, role, created_at) values (?, ?, ?, ?, 'member', ?)`,
+      args: [id, account.sub, account.email, account.name, now],
+    });
+    return id;
   }
 
   if (!inviteToken) return null;
