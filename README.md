@@ -38,13 +38,17 @@ This repository is public, so keep members' email addresses out of it. Add peopl
 The Firebase project is `metal-fe50`. These steps are how it was made, in case it is ever rebuilt.
 
 1. **Firebase project**: create one named Metal at [console.firebase.google.com](https://console.firebase.google.com) (Analytics not needed).
-2. **Authentication** → Sign-in method → enable **Google**. Under Settings → Authorized domains, add `wolfenfeld.github.io`, and `localhost` for local use.
+2. **Authentication** → Sign-in method → enable **Google**. Under Settings → Authorized domains, add `metal.wolfenfeld.com`, and `localhost` for local use.
 3. **Firestore Database** → Create database (production mode). Rules tab → paste `firestore.rules` → Publish.
 4. **Project settings** → Your apps → add a **Web app** → copy its values into `js/firebase-config.js`.
 5. **GitHub** → repository Settings → Pages → Deploy from branch `main`, folder `/ (root)`.
 6. Open the site and sign in as the owner. Add people on the **Crew** page.
 
 After changing `firestore.rules`, publish it again. GitHub Pages does not do that.
+
+## Custom domain
+
+The site lives at **https://metal.wolfenfeld.com**. DNS is a `CNAME` record `metal` → `wolfenfeld.github.io.` in the eNom host records for `wolfenfeld.com` (leave the other records alone). The domain is set by the `CNAME` file here, under Settings → Pages, with Enforce HTTPS on. It must also be in Firebase's authorized domains, or Google sign-in fails with `auth/unauthorized-domain`.
 
 ## Local use
 
