@@ -96,7 +96,6 @@ summary::-webkit-details-marker { display: none; }
 .gate-emblem { width: min(62%, 240px); }
 .gate-wordmark { width: min(58%, 220px); }
 .gate h1 { font-size: 1.6rem; margin-top: 8px; }
-.gate .form { width: 100%; text-align: left; }
 
 /* Controls */
 .form { display: grid; gap: 14px; max-width: 560px; }
@@ -125,6 +124,8 @@ textarea { resize: vertical; }
 .button:disabled { opacity: 0.6; cursor: wait; }
 .button.danger { --plate: linear-gradient(#a82020, #741313); }
 .button.danger:hover { --plate: linear-gradient(#bd2626, #8a1717); }
+.google { grid-auto-flow: column; gap: 12px; width: 100%; text-transform: none; letter-spacing: 0; justify-content: center; }
+.google svg { width: 22px; }
 .text-button {
   display: inline-grid; place-items: center; min-height: 44px; padding: 0 8px;
   background: none; border: 0; color: var(--ash); text-decoration: underline; text-underline-offset: 4px;

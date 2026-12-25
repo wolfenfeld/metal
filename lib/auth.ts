@@ -1,15 +1,17 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cache } from "react";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 
 const COOKIE = "metal_session";
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
-const FAILURE_WINDOW_MS = 15 * 60 * 1000;
-const MAX_FAILURES = 10;
 
 export type User = { id: string; email: string; name: string; role: "owner" | "member" };
+
+/** Kept in a short-lived cookie while the visitor is at Google. */
+export const FLOW_COOKIE = "metal_sign_in";
+export type SignInFlow = { state: string; nonce: string; verifier: string; invite?: string };
 
 export const newToken = () => randomBytes(32).toString("base64url");
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -71,32 +73,4 @@ export async function requireOwner(): Promise<User> {
   const user = await requireUser();
   if (user.role !== "owner") redirect("/");
   return user;
-}
-
-export async function hasUsers(): Promise<boolean> {
-  return (await (await db()).execute("select 1 from users limit 1")).rows.length > 0;
-}
-
-async function clientIp() {
-  return (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
-}
-
-/** Limits guesses of passwords and of the setup code, per IP address. */
-export async function tooManyFailures(): Promise<boolean> {
-  const { rows } = await (await db()).execute({
-    sql: "select count(*) as n from login_failures where ip = ? and at > ?",
-    args: [await clientIp(), Date.now() - FAILURE_WINDOW_MS],
-  });
-  return Number(rows[0].n) >= MAX_FAILURES;
-}
-
-export async function recordFailure() {
-  const now = Date.now();
-  await (await db()).batch(
-    [
-      { sql: "delete from login_failures where at < ?", args: [now - FAILURE_WINDOW_MS] },
-      { sql: "insert into login_failures (ip, at) values (?, ?)", args: [await clientIp(), now] },
-    ],
-    "write",
-  );
 }

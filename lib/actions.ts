@@ -1,75 +1,19 @@
 "use server";
 
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import {
-  endSession, hashToken, newToken, recordFailure, requireOwner, requireUser, startSession, tooManyFailures,
-} from "./auth";
+import { endSession, hashToken, newToken, requireOwner, requireUser } from "./auth";
 import { db } from "./db";
-import { hashPassword, MIN_PASSWORD, verifyPassword } from "./password";
 import { canEdit, getSong } from "./songs";
 import { parseYouTubeId, splitVideoTitle, watchUrl } from "./youtube";
 
 export type FormState = { error?: string; inviteToken?: string };
 
 const INVITE_MS = 7 * 24 * 60 * 60 * 1000;
-const SLOW_DOWN = "Too many failed attempts. Try again in 15 minutes.";
 
 const field = (form: FormData, name: string, max = 200) => String(form.get(name) ?? "").trim().slice(0, max);
 const isUniqueViolation = (error: unknown) => /UNIQUE constraint failed/i.test(String(error));
-
-function readAccount(form: FormData): { error: string } | { name: string; email: string; password: string } {
-  const name = field(form, "name", 60);
-  const email = field(form, "email").toLowerCase();
-  const password = String(form.get("password") ?? "");
-  if (!name) return { error: "Enter your name." };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email address." };
-  if (password.length < MIN_PASSWORD) return { error: `Use a password of at least ${MIN_PASSWORD} characters.` };
-  if (password.length > 200) return { error: "Use a password of at most 200 characters." };
-  return { name, email, password };
-}
-
-export async function setup(_: FormState, form: FormData): Promise<FormState> {
-  const expected = process.env.SETUP_CODE;
-  if (!expected) return { error: "SETUP_CODE is not set on the server." };
-  if (await tooManyFailures()) return { error: SLOW_DOWN };
-  const given = hashToken(field(form, "code"));
-  if (!timingSafeEqual(Buffer.from(given), Buffer.from(hashToken(expected)))) {
-    await recordFailure();
-    return { error: "That setup code is wrong." };
-  }
-  const account = readAccount(form);
-  if ("error" in account) return account;
-  const id = randomUUID();
-  const result = await (await db()).execute({
-    sql: `insert into users (id, email, name, password_hash, role, created_at)
-          select ?, ?, ?, ?, 'owner', ? where not exists (select 1 from users)`,
-    args: [id, account.email, account.name, await hashPassword(account.password), Date.now()],
-  });
-  if (!result.rowsAffected) return { error: "Metal is already set up. Log in instead." };
-  await startSession(id);
-  redirect("/");
-}
-
-export async function login(_: FormState, form: FormData): Promise<FormState> {
-  if (await tooManyFailures()) return { error: SLOW_DOWN };
-  const password = String(form.get("password") ?? "").slice(0, 200);
-  const { rows } = await (await db()).execute({
-    sql: "select id, password_hash from users where email = ?",
-    args: [field(form, "email").toLowerCase()],
-  });
-  // Hash even for an unknown email, so timing does not reveal who has an account.
-  const valid = rows[0]
-    ? await verifyPassword(password, String(rows[0].password_hash))
-    : (await hashPassword(password), false);
-  if (!valid) {
-    await recordFailure();
-    return { error: "Wrong email or password." };
-  }
-  await startSession(String(rows[0].id));
-  redirect("/");
-}
 
 export async function logout() {
   await endSession();
@@ -94,38 +38,6 @@ export async function revokeInvite(id: string) {
   await requireOwner();
   await (await db()).execute({ sql: "delete from invites where id = ? and used_at is null", args: [id] });
   revalidatePath("/crew");
-}
-
-export async function acceptInvite(token: string, _: FormState, form: FormData): Promise<FormState> {
-  const account = readAccount(form);
-  if ("error" in account) return account;
-  const id = randomUUID();
-  const hash = hashToken(token);
-  const now = Date.now();
-  try {
-    // One transaction: the invite is spent if, and only if, the account is created.
-    const [created] = await (await db()).batch(
-      [
-        {
-          sql: `insert into users (id, email, name, password_hash, role, created_at)
-                select ?, ?, ?, ?, 'member', ?
-                where exists (select 1 from invites where token_hash = ? and used_at is null and expires_at > ?)`,
-          args: [id, account.email, account.name, await hashPassword(account.password), now, hash, now],
-        },
-        {
-          sql: "update invites set used_at = ? where token_hash = ? and exists (select 1 from users where id = ?)",
-          args: [now, hash, id],
-        },
-      ],
-      "write",
-    );
-    if (!created.rowsAffected) return { error: "This invite was already used or has expired. Ask for a new one." };
-  } catch (error) {
-    if (isUniqueViolation(error)) return { error: "That email already has an account. Log in instead." };
-    throw error;
-  }
-  await startSession(id);
-  redirect("/");
 }
 
 export async function removeMember(id: string) {

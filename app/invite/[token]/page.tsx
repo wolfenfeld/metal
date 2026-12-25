@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AccountFields } from "@/components/account-fields";
-import { ActionForm } from "@/components/action-form";
+import { GoogleButton } from "@/components/google-button";
 import { Gate } from "@/components/shell";
-import { acceptInvite } from "@/lib/actions";
 import { inviteIsOpen } from "@/lib/invites";
 
 export const metadata: Metadata = { title: "Join" };
@@ -20,9 +18,8 @@ export default async function Invite({ params }: { params: Promise<{ token: stri
   }
   return (
     <Gate heading="Join the crew">
-      <ActionForm action={acceptInvite.bind(null, token)} submit="Join">
-        <AccountFields />
-      </ActionForm>
+      <GoogleButton invite={token} />
+      <p className="hint">The invite is tied to the Google account you choose.</p>
     </Gate>
   );
 }

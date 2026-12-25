@@ -4,9 +4,9 @@ import { createClient, type Client } from "@libsql/client";
 const SCHEMA = [
   `create table if not exists users (
     id text primary key,
-    email text not null unique,
+    google_sub text not null unique,
+    email text not null,
     name text not null,
-    password_hash text not null,
     role text not null check (role in ('owner', 'member')),
     created_at integer not null
   )`,
@@ -37,10 +37,6 @@ const SCHEMA = [
     user_id text not null,
     song_id text not null,
     primary key (user_id, song_id)
-  )`,
-  `create table if not exists login_failures (
-    ip text not null,
-    at integer not null
   )`,
 ];
 

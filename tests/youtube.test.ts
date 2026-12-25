@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseYouTubeId, splitVideoTitle } from "../lib/youtube.ts";
-import { hashPassword, verifyPassword } from "../lib/password.ts";
 
 const id = "dQw4w9WgXcQ";
 
@@ -34,10 +33,4 @@ test("splits video titles", () => {
   assert.deepEqual(splitVideoTitle("Slayer - Raining Blood (Official Video)", "SlayerVEVO"), { artist: "Slayer", title: "Raining Blood" });
   assert.deepEqual(splitVideoTitle("Painkiller", "Judas Priest - Topic"), { artist: "Judas Priest", title: "Painkiller" });
   assert.deepEqual(splitVideoTitle("Metallica: One [Official Music Video]", "Metallica"), { artist: "Metallica", title: "One" });
-});
-
-test("password hashes verify only the right password", async () => {
-  const hash = await hashPassword("correct horse");
-  assert.equal(await verifyPassword("correct horse", hash), true);
-  assert.equal(await verifyPassword("wrong horse", hash), false);
 });
