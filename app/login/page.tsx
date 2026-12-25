@@ -11,8 +11,8 @@ export default async function Login() {
   if (await currentUser()) redirect("/");
   if (!(await hasUsers())) redirect("/setup");
   return (
-    <Gate heading="Log in">
-      <ActionForm action={login} submit="Log in">
+    <Gate heading="Enter the vault">
+      <ActionForm action={login} submit="Summon access">
         <label>Email<input name="email" type="email" required autoComplete="username" /></label>
         <label>Password<input name="password" type="password" required autoComplete="current-password" /></label>
       </ActionForm>

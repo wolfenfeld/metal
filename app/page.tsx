@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { FavoriteButton } from "@/components/favorite-button";
+import { PlayIcon, SearchIcon } from "@/components/icons";
 import { Shell } from "@/components/shell";
-import { Skull } from "@/components/skull";
+import { Emblem } from "@/components/skull";
 import { requireUser } from "@/lib/auth";
 import { listSongs, usedGenres } from "@/lib/songs";
 import { thumbUrl } from "@/lib/youtube";
@@ -27,12 +28,12 @@ export default async function Library({ searchParams }: { searchParams: Promise<
 
   return (
     <Shell user={user} page="library">
-      <h1>Library</h1>
+      <h1 className="visually-hidden">Library</h1>
       <form className="search" action="/" key={filter.q}>
-        <input type="search" name="q" defaultValue={filter.q} placeholder="Song or artist" aria-label="Search songs" />
+        <button aria-label="Search"><SearchIcon /></button>
+        <input type="search" name="q" defaultValue={filter.q} placeholder="Search songs, artists…" aria-label="Search songs" />
         {filter.genre && <input type="hidden" name="genre" value={filter.genre} />}
         {filter.favorites && <input type="hidden" name="favorites" value="1" />}
-        <button className="button">Search</button>
       </form>
       <div className="chips" role="group" aria-label="Filters">
         <Link href={href({ favorites: !filter.favorites })} aria-current={filter.favorites || undefined}>Favorites</Link>
@@ -49,9 +50,12 @@ export default async function Library({ searchParams }: { searchParams: Promise<
       {songs.length ? (
         <ul className="songs">
           {songs.map((song) => (
-            <li key={song.id} className="song">
+            <li key={song.id} className="song plate">
               <Link href={`/songs/${song.id}`} className="song-link">
-                <img src={thumbUrl(song.youtube_id)} alt="" width={320} height={180} loading="lazy" />
+                <span className="thumb">
+                  <img src={thumbUrl(song.youtube_id)} alt="" width={320} height={180} loading="lazy" />
+                  <PlayIcon />
+                </span>
                 <span className="song-title">{song.title}</span>
                 <span className="song-artist">{song.artist}</span>
               </Link>
@@ -61,10 +65,10 @@ export default async function Library({ searchParams }: { searchParams: Promise<
         </ul>
       ) : (
         <div className="empty">
-          <Skull />
+          <Emblem />
           <p>{filtered ? "No songs match." : "Dead silence. Add the first song."}</p>
           {filtered
-            ? <Link href="/" className="button quiet">Clear filters</Link>
+            ? <Link href="/" className="button">Clear filters</Link>
             : <Link href="/songs/new" className="button">Add song</Link>}
         </div>
       )}

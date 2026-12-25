@@ -38,7 +38,7 @@ function InviteLink({ token }: { token: string }) {
       <input id="invite-link" readOnly value={link} onFocus={(event) => event.target.select()} />
       <button
         type="button"
-        className="button quiet"
+        className="button"
         onClick={async (event) => {
           const button = event.currentTarget;
           try {

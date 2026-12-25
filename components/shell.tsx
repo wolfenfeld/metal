@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { User } from "@/lib/auth";
 import { logout } from "@/lib/actions";
-import { Skull } from "./skull";
+import { Emblem, Wordmark } from "./skull";
 
 type Page = "library" | "add" | "crew";
 
@@ -14,7 +14,7 @@ export function Shell({ user, page, children }: { user: User; page?: Page; child
   return (
     <>
       <header className="top">
-        <Link href="/" className="brand"><Skull /><span>Metal</span></Link>
+        <Link href="/" className="brand"><Wordmark /></Link>
         <form action={logout}><button className="text-button">Log out</button></form>
       </header>
       <nav className="nav" aria-label="Main">
@@ -31,8 +31,8 @@ export function Shell({ user, page, children }: { user: User; page?: Page; child
 export function Gate({ heading, children }: { heading: string; children: ReactNode }) {
   return (
     <main className="gate">
-      <Skull className="gate-skull" />
-      <p className="wordmark">Metal</p>
+      <Emblem className="gate-emblem" />
+      <Wordmark className="gate-wordmark" />
       <h1>{heading}</h1>
       {children}
     </main>

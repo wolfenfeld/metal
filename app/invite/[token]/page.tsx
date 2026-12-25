@@ -14,7 +14,7 @@ export default async function Invite({ params }: { params: Promise<{ token: stri
     return (
       <Gate heading="This invite is dead">
         <p className="hint">It was already used, revoked or has expired. Ask for a new one.</p>
-        <Link href="/login" className="button quiet">Log in</Link>
+        <Link href="/login" className="button">Log in</Link>
       </Gate>
     );
   }
