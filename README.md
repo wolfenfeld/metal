@@ -35,6 +35,8 @@ This repository is public, so keep members' email addresses out of it. Add peopl
 
 ## One-time setup
 
+The Firebase project is `metal-fe50`. These steps are how it was made, in case it is ever rebuilt.
+
 1. **Firebase project**: create one named Metal at [console.firebase.google.com](https://console.firebase.google.com) (Analytics not needed).
 2. **Authentication** → Sign-in method → enable **Google**. Under Settings → Authorized domains, add `wolfenfeld.github.io`, and `localhost` for local use.
 3. **Firestore Database** → Create database (production mode). Rules tab → paste `firestore.rules` → Publish.
